@@ -119,7 +119,7 @@ class AboutScreen extends StatelessWidget {
             icon: Icons.map_outlined,
             title: 'Open Map Data',
             subtitle:
-                'Map tiles by OpenStreetMap & Carto. Place search powered by Photon (Komoot).',
+                'Map tiles by OpenStreetMap. Place search powered by Photon (Komoot).',
           ),
           const SizedBox(height: 14),
           OutlinedButton.icon(

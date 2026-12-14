@@ -12,15 +12,13 @@ const _uuid = Uuid();
 
 enum MapStyleMode {
   auto,
-  voyager,
-  dark,
-  osm;
+  light,
+  dark;
 
   String get label => switch (this) {
         MapStyleMode.auto => 'Auto',
-        MapStyleMode.voyager => 'Clean',
+        MapStyleMode.light => 'Light',
         MapStyleMode.dark => 'Midnight',
-        MapStyleMode.osm => 'Classic',
       };
 }
 

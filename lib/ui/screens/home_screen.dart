@@ -240,21 +240,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
-  String _tileUrl(MapStyleMode style, Brightness brightness) {
-    final effective = style == MapStyleMode.auto
-        ? (brightness == Brightness.dark
-            ? MapStyleMode.dark
-            : MapStyleMode.voyager)
-        : style;
-
-    return switch (effective) {
-      MapStyleMode.dark =>
-        'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-      MapStyleMode.voyager || MapStyleMode.auto =>
-        'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-      MapStyleMode.osm => 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  bool _isDarkMap(MapStyleMode style, Brightness brightness) {
+    return switch (style) {
+      MapStyleMode.auto => brightness == Brightness.dark,
+      MapStyleMode.dark => true,
+      MapStyleMode.light => false,
     };
   }
+
+  static const List<double> _darkMapMatrix = [
+    -0.88, 0, 0, 0, 232,
+    0, -0.88, 0, 0, 236,
+    0, 0, -0.88, 0, 242,
+    0, 0, 0, 1, 0,
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -374,8 +373,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 ),
                 children: [
                   TileLayer(
-                    urlTemplate: _tileUrl(mapStyle, theme.brightness),
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'com.geochime.geochime',
+                    tileBuilder: _isDarkMap(mapStyle, theme.brightness)
+                        ? (context, tileWidget, tile) => ColorFiltered(
+                              colorFilter:
+                                  const ColorFilter.matrix(_darkMapMatrix),
+                              child: tileWidget,
+                            )
+                        : null,
                   ),
                   if (currentPos != null && nearestActive != null)
                     PolylineLayer(
