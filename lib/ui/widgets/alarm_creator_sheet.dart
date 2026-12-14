@@ -26,6 +26,7 @@ class AlarmCreatorSheet extends StatefulWidget {
   const AlarmCreatorSheet({
     super.key,
     required this.point,
+    required this.scrollController,
     required this.initialLabel,
     required this.initialRadiusMeters,
     required this.availableAlarms,
@@ -39,6 +40,7 @@ class AlarmCreatorSheet extends StatefulWidget {
   });
 
   final LatLng point;
+  final ScrollController scrollController;
   final String initialLabel;
   final String initialNote;
   final double initialRadiusMeters;
@@ -92,6 +94,7 @@ class _AlarmCreatorSheetState extends State<AlarmCreatorSheet> {
   int? _activeEndMinutes;
   int _lastHapticBucket = -1;
   bool _saving = false;
+  bool _showMoreOptions = false;
 
   static const _radiusPresets = <double>[200, 500, 1000, 2000];
 
@@ -245,36 +248,33 @@ class _AlarmCreatorSheetState extends State<AlarmCreatorSheet> {
     return GlassSurface(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       opacity: theme.brightness == Brightness.dark ? 0.92 : 0.95,
-      padding: EdgeInsets.fromLTRB(
-        20,
-        12,
-        20,
-        MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.74,
+      child: ListView(
+        controller: widget.scrollController,
+        padding: EdgeInsets.fromLTRB(
+          20,
+          10,
+          20,
+          MediaQuery.of(context).viewInsets.bottom + 20,
         ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: colorScheme.outlineVariant,
+                borderRadius: BorderRadius.circular(2),
               ),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
                       widget.existingAlarm == null
                           ? 'New GeoChime'
                           : 'Edit GeoChime',
@@ -282,360 +282,369 @@ class _AlarmCreatorSheetState extends State<AlarmCreatorSheet> {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: _isFavorite
-                        ? 'Remove from Favorites bar'
-                        : 'Pin to Favorites bar',
-                    onPressed: () {
-                      HapticFeedback.selectionClick();
-                      setState(() => _isFavorite = !_isFavorite);
-                    },
-                    icon: Icon(
-                      _isFavorite
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      color: _isFavorite ? Colors.amber : null,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Test alarm preview',
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      NativeAlarmBridge.instance.testAlarm(
-                        GeoAlarm(
-                          id: widget.existingAlarm?.id ?? 'preview',
-                          label: _labelController.text.trim().isEmpty
-                              ? 'Preview Alarm'
-                              : _labelController.text.trim(),
-                          note: _noteController.text.trim(),
-                          latitude: widget.point.latitude,
-                          longitude: widget.point.longitude,
-                          radiusMeters: _radiusMeters,
-                          iconType: _iconType,
-                          triggerMode: _triggerMode,
-                          soundType: _soundType,
-                          dismissChallenge: _dismissChallenge,
-                          headphoneFirst: _headphoneFirst,
-                          overrideSilent: _overrideSilent,
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.volume_up_rounded),
-                  ),
-                  IconButton(
-                    onPressed: widget.onCancel,
-                    icon: const Icon(Icons.close_rounded),
-                    tooltip: 'Cancel',
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-
-              // Category Icon Selector
-              SizedBox(
-                height: 40,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: AlarmIconType.values.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final type = AlarmIconType.values[index];
-                    final selected = type == _iconType;
-                    return ChoiceChip(
-                      showCheckmark: false,
-                      selected: selected,
-                      avatar: Icon(type.icon, size: 17),
-                      label: Text(type.label),
-                      onSelected: (_) {
-                        HapticFeedback.selectionClick();
-                        setState(() => _iconType = type);
-                      },
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              TextField(
-                controller: _labelController,
-                textCapitalization: TextCapitalization.words,
-                decoration: InputDecoration(
-                  labelText: 'Location Name',
-                  hintText: 'e.g. Central Station, Home',
-                  prefixIcon: Icon(_iconType.icon),
-                  filled: true,
-                  fillColor: colorScheme.surfaceContainerHighest.withValues(
-                    alpha: 0.45,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _noteController,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: 'Reminder Note (Optional)',
-                  hintText: 'e.g. Grab backpack from overhead rack',
-                  prefixIcon: const Icon(Icons.sticky_note_2_outlined),
-                  filled: true,
-                  fillColor: colorScheme.surfaceContainerHighest.withValues(
-                    alpha: 0.35,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Trigger Radius',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      formatDistance(_radiusMeters),
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: colorScheme.onPrimaryContainer,
-                        fontWeight: FontWeight.w800,
+                    Text(
+                      'Drag down to inspect map • Tap map to move pin',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  for (final preset in _radiusPresets)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        child: ChoiceChip(
-                          showCheckmark: false,
-                          selected: (_radiusMeters - preset).abs() < 1,
-                          label: Center(
-                            child: Text(
-                              formatDistance(preset),
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ),
-                          onSelected: (_) => _setRadius(preset, snap: false),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              Slider(
-                value: _radiusMeters,
-                min: 100,
-                max: 5000,
-                divisions: 98,
-                onChanged: (v) => _setRadius(v),
-              ),
-
-              const SizedBox(height: 8),
-              SegmentedButton<TriggerMode>(
-                segments: const [
-                  ButtonSegment(
-                    value: TriggerMode.arrive,
-                    label: Text('On Arrive'),
-                    icon: Icon(Icons.login_rounded),
-                  ),
-                  ButtonSegment(
-                    value: TriggerMode.leave,
-                    label: Text('On Leave'),
-                    icon: Icon(Icons.logout_rounded),
-                  ),
-                ],
-                selected: {_triggerMode},
-                onSelectionChanged: (set) {
+              IconButton(
+                tooltip: _isFavorite
+                    ? 'Remove from Favorites bar'
+                    : 'Pin to Favorites bar',
+                onPressed: () {
                   HapticFeedback.selectionClick();
-                  setState(() => _triggerMode = set.first);
+                  setState(() => _isFavorite = !_isFavorite);
                 },
-              ),
-              const SizedBox(height: 12),
-
-              // Sound Style Selector
-              SizedBox(
-                height: 38,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: AlarmSoundType.values.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final s = AlarmSoundType.values[index];
-                    return ChoiceChip(
-                      showCheckmark: false,
-                      selected: s == _soundType,
-                      avatar: Icon(s.icon, size: 16),
-                      label: Text(s.label),
-                      onSelected: (_) {
-                        HapticFeedback.selectionClick();
-                        setState(() => _soundType = s);
-                      },
-                    );
-                  },
+                icon: Icon(
+                  _isFavorite
+                      ? Icons.star_rounded
+                      : Icons.star_outline_rounded,
+                  color: _isFavorite ? Colors.amber : null,
                 ),
               ),
-              const SizedBox(height: 12),
-
-              // Wake-Up Challenge Selector (Heavy Sleeper Mode)
+              IconButton(
+                tooltip: 'Test alarm preview',
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  NativeAlarmBridge.instance.testAlarm(
+                    GeoAlarm(
+                      id: widget.existingAlarm?.id ?? 'preview',
+                      label: _labelController.text.trim().isEmpty
+                          ? 'Preview Alarm'
+                          : _labelController.text.trim(),
+                      note: _noteController.text.trim(),
+                      latitude: widget.point.latitude,
+                      longitude: widget.point.longitude,
+                      radiusMeters: _radiusMeters,
+                      iconType: _iconType,
+                      triggerMode: _triggerMode,
+                      soundType: _soundType,
+                      dismissChallenge: _dismissChallenge,
+                      headphoneFirst: _headphoneFirst,
+                      overrideSilent: _overrideSilent,
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.volume_up_rounded),
+              ),
+              IconButton(
+                onPressed: widget.onCancel,
+                icon: const Icon(Icons.close_rounded),
+                tooltip: 'Cancel',
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _labelController,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              labelText: 'Location Name',
+              hintText: 'e.g. Central Station, Home',
+              prefixIcon: Icon(_iconType.icon),
+              filled: true,
+              fillColor: colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.45,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
               Text(
-                'Dismiss Challenge (Optional)',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
+                'Trigger Radius',
+                style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 6),
-              SegmentedButton<DismissChallenge>(
-                segments: [
-                  for (final c in DismissChallenge.values)
-                    ButtonSegment(
-                      value: c,
-                      label: Text(c.label),
-                      icon: Icon(c.icon, size: 17),
-                    ),
-                ],
-                selected: {_dismissChallenge},
-                onSelectionChanged: (set) {
-                  HapticFeedback.selectionClick();
-                  setState(() => _dismissChallenge = set.first);
-                },
-              ),
-              const SizedBox(height: 12),
-
-              // Smart QoL Toggles
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  FilterChip(
-                    selected: _preAlertEnabled,
-                    label: const Text('2× Pre-Alert'),
-                    avatar: const Icon(Icons.radar_rounded, size: 17),
-                    onSelected: (v) => setState(() => _preAlertEnabled = v),
-                  ),
-                  FilterChip(
-                    selected: _headphoneFirst,
-                    label: const Text('Headphone-First'),
-                    avatar: const Icon(Icons.headphones_rounded, size: 17),
-                    onSelected: (v) => setState(() => _headphoneFirst = v),
-                  ),
-                  FilterChip(
-                    selected: _overrideSilent,
-                    label: const Text('Ring on Silent'),
-                    avatar: const Icon(Icons.notifications_active_rounded,
-                        size: 17),
-                    onSelected: (v) => setState(() => _overrideSilent = v),
-                  ),
-                  FilterChip(
-                    selected: _repeatDaily,
-                    label: const Text('Keep Armed'),
-                    avatar: const Icon(Icons.repeat_rounded, size: 17),
-                    onSelected: (v) => setState(() => _repeatDaily = v),
-                  ),
-                  FilterChip(
-                    selected: _autoArmOnBluetooth,
-                    label: const Text('BT Auto-Arm'),
-                    avatar: const Icon(Icons.bluetooth_connected_rounded,
-                        size: 17),
-                    onSelected: (v) =>
-                        setState(() => _autoArmOnBluetooth = v),
-                  ),
-                  FilterChip(
-                    selected: _dwellSeconds > 0,
-                    label: const Text('10s Dwell Guard'),
-                    avatar: const Icon(Icons.timer_outlined, size: 17),
-                    onSelected: (v) =>
-                        setState(() => _dwellSeconds = v ? 10 : 0),
-                  ),
-                  FilterChip(
-                    selected: hasWindow,
-                    label: Text(
-                      hasWindow
-                          ? '${formatMinutesOfDay(_activeStartMinutes!)}–${formatMinutesOfDay(_activeEndMinutes!)}'
-                          : 'Time Window',
-                    ),
-                    avatar: const Icon(Icons.schedule_rounded, size: 17),
-                    onSelected: (_) => _pickTimeWindow(),
-                  ),
-                  FilterChip(
-                    selected: chainedAlarm != null,
-                    label: Text(
-                      chainedAlarm != null
-                          ? 'Then: ${chainedAlarm.label}'
-                          : 'Chain Stop',
-                    ),
-                    avatar: const Icon(Icons.alt_route_rounded, size: 17),
-                    onSelected: (_) => _pickChainAlarm(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: _saving
-                    ? null
-                    : () async {
-                        setState(() => _saving = true);
-                        await widget.onSave(
-                          label: _labelController.text,
-                          note: _noteController.text,
-                          radiusMeters: _radiusMeters,
-                          iconType: _iconType,
-                          triggerMode: _triggerMode,
-                          soundType: _soundType,
-                          dismissChallenge: _dismissChallenge,
-                          preAlertEnabled: _preAlertEnabled,
-                          headphoneFirst: _headphoneFirst,
-                          overrideSilent: _overrideSilent,
-                          repeatDaily: _repeatDaily,
-                          isFavorite: _isFavorite,
-                          autoArmOnBluetooth: _autoArmOnBluetooth,
-                          dwellSeconds: _dwellSeconds,
-                          nextAlarmId: _nextAlarmId,
-                          activeStartMinutes: _activeStartMinutes,
-                          activeEndMinutes: _activeEndMinutes,
-                        );
-                      },
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                  ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
                 ),
-                icon: const Icon(Icons.alarm_add_rounded),
-                label: Text(
-                  widget.existingAlarm == null ? 'Set GeoChime' : 'Save Changes',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  formatDistance(_radiusMeters),
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: colorScheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              for (final preset in _radiusPresets)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: ChoiceChip(
+                      showCheckmark: false,
+                      selected: (_radiusMeters - preset).abs() < 1,
+                      label: Center(
+                        child: Text(
+                          formatDistance(preset),
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      onSelected: (_) => _setRadius(preset, snap: false),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          Slider(
+            value: _radiusMeters,
+            min: 100,
+            max: 5000,
+            divisions: 98,
+            onChanged: (v) => _setRadius(v),
+          ),
+          const SizedBox(height: 6),
+          SegmentedButton<TriggerMode>(
+            segments: const [
+              ButtonSegment(
+                value: TriggerMode.arrive,
+                label: Text('On Arrive'),
+                icon: Icon(Icons.login_rounded),
+              ),
+              ButtonSegment(
+                value: TriggerMode.leave,
+                label: Text('On Leave'),
+                icon: Icon(Icons.logout_rounded),
+              ),
+            ],
+            selected: {_triggerMode},
+            onSelectionChanged: (set) {
+              HapticFeedback.selectionClick();
+              setState(() => _triggerMode = set.first);
+            },
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _saving
+                ? null
+                : () async {
+                    setState(() => _saving = true);
+                    await widget.onSave(
+                      label: _labelController.text,
+                      note: _noteController.text,
+                      radiusMeters: _radiusMeters,
+                      iconType: _iconType,
+                      triggerMode: _triggerMode,
+                      soundType: _soundType,
+                      dismissChallenge: _dismissChallenge,
+                      preAlertEnabled: _preAlertEnabled,
+                      headphoneFirst: _headphoneFirst,
+                      overrideSilent: _overrideSilent,
+                      repeatDaily: _repeatDaily,
+                      isFavorite: _isFavorite,
+                      autoArmOnBluetooth: _autoArmOnBluetooth,
+                      dwellSeconds: _dwellSeconds,
+                      nextAlarmId: _nextAlarmId,
+                      activeStartMinutes: _activeStartMinutes,
+                      activeEndMinutes: _activeEndMinutes,
+                    );
+                  },
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+            ),
+            icon: const Icon(Icons.alarm_add_rounded),
+            label: Text(
+              widget.existingAlarm == null ? 'Set GeoChime' : 'Save Changes',
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: () =>
+                setState(() => _showMoreOptions = !_showMoreOptions),
+            icon: Icon(
+              _showMoreOptions
+                  ? Icons.expand_less_rounded
+                  : Icons.tune_rounded,
+            ),
+            label: Text(
+              _showMoreOptions
+                  ? 'Hide Options'
+                  : 'More Options (Icon, Note, Sound, Challenge)',
+            ),
+          ),
+          if (_showMoreOptions) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 40,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: AlarmIconType.values.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final type = AlarmIconType.values[index];
+                  return ChoiceChip(
+                    showCheckmark: false,
+                    selected: type == _iconType,
+                    avatar: Icon(type.icon, size: 17),
+                    label: Text(type.label),
+                    onSelected: (_) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _iconType = type);
+                    },
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _noteController,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText: 'Reminder Note (Optional)',
+                hintText: 'e.g. Grab backpack from overhead rack',
+                prefixIcon: const Icon(Icons.sticky_note_2_outlined),
+                filled: true,
+                fillColor: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.35,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 38,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: AlarmSoundType.values.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final s = AlarmSoundType.values[index];
+                  return ChoiceChip(
+                    showCheckmark: false,
+                    selected: s == _soundType,
+                    avatar: Icon(s.icon, size: 16),
+                    label: Text(s.label),
+                    onSelected: (_) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _soundType = s);
+                    },
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Dismiss Challenge',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            SegmentedButton<DismissChallenge>(
+              segments: [
+                for (final c in DismissChallenge.values)
+                  ButtonSegment(
+                    value: c,
+                    label: Text(c.label),
+                    icon: Icon(c.icon, size: 17),
+                  ),
+              ],
+              selected: {_dismissChallenge},
+              onSelectionChanged: (set) {
+                HapticFeedback.selectionClick();
+                setState(() => _dismissChallenge = set.first);
+              },
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilterChip(
+                  selected: _preAlertEnabled,
+                  label: const Text('2× Pre-Alert'),
+                  avatar: const Icon(Icons.radar_rounded, size: 17),
+                  onSelected: (v) => setState(() => _preAlertEnabled = v),
+                ),
+                FilterChip(
+                  selected: _headphoneFirst,
+                  label: const Text('Headphone-First'),
+                  avatar: const Icon(Icons.headphones_rounded, size: 17),
+                  onSelected: (v) => setState(() => _headphoneFirst = v),
+                ),
+                FilterChip(
+                  selected: _overrideSilent,
+                  label: const Text('Ring on Silent'),
+                  avatar: const Icon(Icons.notifications_active_rounded,
+                      size: 17),
+                  onSelected: (v) => setState(() => _overrideSilent = v),
+                ),
+                FilterChip(
+                  selected: _repeatDaily,
+                  label: const Text('Keep Armed'),
+                  avatar: const Icon(Icons.repeat_rounded, size: 17),
+                  onSelected: (v) => setState(() => _repeatDaily = v),
+                ),
+                FilterChip(
+                  selected: _autoArmOnBluetooth,
+                  label: const Text('BT Auto-Arm'),
+                  avatar: const Icon(Icons.bluetooth_connected_rounded,
+                      size: 17),
+                  onSelected: (v) => setState(() => _autoArmOnBluetooth = v),
+                ),
+                FilterChip(
+                  selected: _dwellSeconds > 0,
+                  label: const Text('10s Dwell Guard'),
+                  avatar: const Icon(Icons.timer_outlined, size: 17),
+                  onSelected: (v) => setState(() => _dwellSeconds = v ? 10 : 0),
+                ),
+                FilterChip(
+                  selected: hasWindow,
+                  label: Text(
+                    hasWindow
+                        ? '${formatMinutesOfDay(_activeStartMinutes!)}–${formatMinutesOfDay(_activeEndMinutes!)}'
+                        : 'Time Window',
+                  ),
+                  avatar: const Icon(Icons.schedule_rounded, size: 17),
+                  onSelected: (_) => _pickTimeWindow(),
+                ),
+                FilterChip(
+                  selected: chainedAlarm != null,
+                  label: Text(
+                    chainedAlarm != null
+                        ? 'Then: ${chainedAlarm.label}'
+                        : 'Chain Stop',
+                  ),
+                  avatar: const Icon(Icons.alt_route_rounded, size: 17),
+                  onSelected: (_) => _pickChainAlarm(),
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }

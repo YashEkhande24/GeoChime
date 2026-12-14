@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -207,7 +208,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       _editingAlarm = existing;
     });
     final zoom = _draftRadius >= 2000 ? 12.2 : 14.2;
-    _animateMapTo(point, zoom);
+    // Shift camera south so the pin sits in the visible upper half above the sheet.
+    final latOffset = 0.011 * math.pow(2, 13.0 - zoom);
+    _animateMapTo(LatLng(point.latitude - latOffset, point.longitude), zoom);
   }
 
   void _closeCreator() {
@@ -366,6 +369,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     if (_searchResults.isNotEmpty) {
                       setState(() => _searchResults = const []);
                       _searchFocus.unfocus();
+                      return;
+                    }
+                    if (_draftPoint != null) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _draftPoint = latLng);
                       return;
                     }
                     _openCreator(latLng);
@@ -762,65 +770,71 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               },
             ),
 
-          // 4. Drop & Pinch Creator Sheet
+          // 4. Draggable Drop & Pinch Creator Sheet
           if (_draftPoint != null)
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: AlarmCreatorSheet(
-                point: _draftPoint!,
-                initialLabel: _draftLabel,
-                initialNote: _draftNote,
-                initialRadiusMeters: _draftRadius,
-                initialIconType: _draftIconType,
-                initialTriggerMode: _draftTriggerMode,
-                availableAlarms: alarms,
-                existingAlarm: _editingAlarm,
-                onRadiusChanged: (r) => setState(() => _draftRadius = r),
-                onCancel: _closeCreator,
-                onSave: ({
-                  required label,
-                  required note,
-                  required radiusMeters,
-                  required iconType,
-                  required triggerMode,
-                  required soundType,
-                  required dismissChallenge,
-                  required preAlertEnabled,
-                  required headphoneFirst,
-                  required overrideSilent,
-                  required repeatDaily,
-                  required isFavorite,
-                  required autoArmOnBluetooth,
-                  required dwellSeconds,
-                  required nextAlarmId,
-                  required activeStartMinutes,
-                  required activeEndMinutes,
-                }) async {
-                  await ref.read(alarmsProvider.notifier).addOrUpdateAlarm(
-                        existingId: _editingAlarm?.id,
-                        label: label,
-                        note: note,
-                        point: _draftPoint!,
-                        radiusMeters: radiusMeters,
-                        iconType: iconType,
-                        triggerMode: triggerMode,
-                        soundType: soundType,
-                        dismissChallenge: dismissChallenge,
-                        preAlertEnabled: preAlertEnabled,
-                        headphoneFirst: headphoneFirst,
-                        overrideSilent: overrideSilent,
-                        repeatDaily: repeatDaily,
-                        isFavorite: isFavorite,
-                        autoArmOnBluetooth: autoArmOnBluetooth,
-                        dwellSeconds: dwellSeconds,
-                        nextAlarmId: nextAlarmId,
-                        activeStartMinutes: activeStartMinutes,
-                        activeEndMinutes: activeEndMinutes,
-                      );
-                  if (!mounted) return;
-                  _closeCreator();
-                },
-              ),
+            DraggableScrollableSheet(
+              initialChildSize: 0.44,
+              minChildSize: 0.14,
+              maxChildSize: 0.80,
+              snap: true,
+              builder: (context, scrollController) {
+                return AlarmCreatorSheet(
+                  point: _draftPoint!,
+                  scrollController: scrollController,
+                  initialLabel: _draftLabel,
+                  initialNote: _draftNote,
+                  initialRadiusMeters: _draftRadius,
+                  initialIconType: _draftIconType,
+                  initialTriggerMode: _draftTriggerMode,
+                  availableAlarms: alarms,
+                  existingAlarm: _editingAlarm,
+                  onRadiusChanged: (r) => setState(() => _draftRadius = r),
+                  onCancel: _closeCreator,
+                  onSave: ({
+                    required label,
+                    required note,
+                    required radiusMeters,
+                    required iconType,
+                    required triggerMode,
+                    required soundType,
+                    required dismissChallenge,
+                    required preAlertEnabled,
+                    required headphoneFirst,
+                    required overrideSilent,
+                    required repeatDaily,
+                    required isFavorite,
+                    required autoArmOnBluetooth,
+                    required dwellSeconds,
+                    required nextAlarmId,
+                    required activeStartMinutes,
+                    required activeEndMinutes,
+                  }) async {
+                    await ref.read(alarmsProvider.notifier).addOrUpdateAlarm(
+                          existingId: _editingAlarm?.id,
+                          label: label,
+                          note: note,
+                          point: _draftPoint!,
+                          radiusMeters: radiusMeters,
+                          iconType: iconType,
+                          triggerMode: triggerMode,
+                          soundType: soundType,
+                          dismissChallenge: dismissChallenge,
+                          preAlertEnabled: preAlertEnabled,
+                          headphoneFirst: headphoneFirst,
+                          overrideSilent: overrideSilent,
+                          repeatDaily: repeatDaily,
+                          isFavorite: isFavorite,
+                          autoArmOnBluetooth: autoArmOnBluetooth,
+                          dwellSeconds: dwellSeconds,
+                          nextAlarmId: nextAlarmId,
+                          activeStartMinutes: activeStartMinutes,
+                          activeEndMinutes: activeEndMinutes,
+                        );
+                    if (!mounted) return;
+                    _closeCreator();
+                  },
+                );
+              },
             ),
         ],
       ),
